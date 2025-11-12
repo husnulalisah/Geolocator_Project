@@ -32,6 +32,12 @@ class _MyHomePageState extends State<MyHomePage> {
   String? _errorMessage;
   StreamSubscription<Position>? _positionStream;
   String? _currentAddress;
+  String? distanceToPNB;
+
+  final double _pnbLatitude = -7.797068; // Contoh: koordinat PNB
+  final double _pnbLongitude = 110.370529;
+
+
 
   @override
   void dispose() {
@@ -102,21 +108,34 @@ class _MyHomePageState extends State<MyHomePage> {
     );
 
     try {
-      _positionStream =
-          Geolocator.getPositionStream(
-            locationSettings: locationSettings,
-          ).listen((Position position) {
-            setState(() {
-              _currentPosition = position;
-              _errorMessage = null;
-            });
-             getAddressFromLatLng(position);
-          }, onError: (e) {
-            setState(() {
-              _errorMessage = e.toString();
-            });
+      _positionStream = Geolocator.getPositionStream(
+        locationSettings: locationSettings,
+      ).listen((Position position) {
+        // Hitung jarak ke titik tetap (PNB) setiap kali posisi berubah
+        final double distanceMeters = Geolocator.distanceBetween(
+          position.latitude,
+          position.longitude,
+          _pnbLatitude,
+          _pnbLongitude,
+        );
 
-          });
+        // Format jarak: dalam meter jika < 1000m, atau dalam kilometer jika >= 1000m
+        final String formattedDistance = distanceMeters >= 1000
+            ? "${(distanceMeters / 1000).toStringAsFixed(2)} km"
+            : "${distanceMeters.toStringAsFixed(1)} m";
+
+        setState(() {
+          _currentPosition = position;
+          _errorMessage = null;
+          distanceToPNB = formattedDistance;
+        });
+
+        getAddressFromLatLng(position);
+      }, onError: (e) {
+        setState(() {
+          _errorMessage = e.toString();
+        });
+      });
     } catch (e) {
       setState(() {
         _errorMessage = e.toString();
@@ -200,6 +219,19 @@ class _MyHomePageState extends State<MyHomePage> {
                             style: TextStyle(
                               fontSize: 16,
                         )
+                          ),
+                        ),
+                      SizedBox(height: 8),
+                      if (distanceToPNB != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: Text(
+                            "Jarak ke PNB: $distanceToPNB",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                     ],
